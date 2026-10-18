@@ -24,18 +24,14 @@
 html, body {
   width: 100%;
   height: 100%;
-  background: var(--void);
   color: var(--ink);
   overflow: hidden;
   font-family: var(--text);
   cursor: none;
 }
 
-body {
-  background:
-    linear-gradient(rgba(8, 8, 8, 0.6), rgba(8, 8, 8, 0.6)),
-    url("fundo.png") center / cover no-repeat;
-}
+html { background: #080808; }
+body { background: transparent; }
 
 .grain {
   position: fixed;
@@ -69,7 +65,7 @@ body {
 .vline { width: 1px; background: var(--line); }
 .v1 { left: 1514px; top: 84px; height: 151px; }
 .v2 { left: 1039px; top: 560px; height: 293px; }
-.v3 { left: 1502px; top: 560px; height: 293px; }
+.v3 { left: 1514px; top: 560px; height: 293px; }
 
 .hline { left: 131px; top: 514px; width: 1667px; height: 1px; background: var(--line); }
 
@@ -83,6 +79,12 @@ body {
   line-height: 1;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
+}
+
+.clock-sec {
+  font-size: 0.3em;
+  opacity: 0.7;
+  margin-left: 0.15em;
 }
 
 .date {
@@ -288,4 +290,18 @@ body {
   line-height: 29px;
   letter-spacing: 0.05em;
   color: var(--mid);
+}
+
+.bg-layer {
+  position: fixed;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: 0;
+  transition: opacity 2s ease-in-out;
+}
+
+.bg-layer.ativo {
+  opacity: 1;
 }

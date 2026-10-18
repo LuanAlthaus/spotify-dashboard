@@ -217,6 +217,16 @@ app.get('/api/system-stats', async (req, res) => {
   res.json({ cpu, ram });
 });
 
+// Lista as imagens da pasta public/backgrounds para o painel trocar o fundo
+app.get('/api/backgrounds', (req, res) => {
+  const pasta = path.join(__dirname, 'public', 'backgrounds');
+  if (!fs.existsSync(pasta)) return res.json([]);
+  const arquivos = fs.readdirSync(pasta)
+    .filter((f) => /\.(jpg|jpeg|png|webp)$/i.test(f))
+    .sort();
+  res.json(arquivos);
+});
+
 app.listen(PORT, () => {
   console.log(`Painel rodando em http://localhost:${PORT}`);
   console.log(`Se ainda não conectou o Spotify, acesse http://localhost:${PORT}/login uma vez.`);

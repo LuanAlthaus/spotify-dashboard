@@ -8,6 +8,8 @@
 </head>
 <body>
 
+  <div class="bg-layer" style="z-index:-1"></div>
+  <div class="bg-layer" style="z-index:-2"></div>
   <div class="grain"></div>
 
   <!-- Palco fixo de 1920x1080 (o script.js escala para a tela) -->
@@ -90,5 +92,79 @@
   <script src="config.js"></script>
   <script src="frases.js"></script>
   <script src="script.js"></script>
+  
+  <!-- Rodízio de fundos: lê as imagens de public/backgrounds -->
+<script>
+    let arquivos = [];
+    let indice = 0;
+    let camadaAtual = 0;   // qual das 2 camadas vai receber a próxima foto
+    let trocando = false;  // true enquanto o fade de 2 segundos acontece
+
+    function mostrarFundo() {
+      const escolhido = arquivos[indice];
+      const url = '/backgrounds/' + escolhido;
+
+      // Carrega a imagem antes, para o fade não começar com a foto em branco
+      const img = new Image();
+      img.onload = function () {
+        const camadas = document.querySelectorAll('.bg-layer');
+        const nova = camadas[camadaAtual];
+        const antiga = camadas[1 - camadaAtual];
+
+        nova.style.backgroundImage = "linear-gradient(rgba(8,8,8,0.6), rgba(8,8,8,0.6)), url('" + url + "')";
+        nova.style.zIndex = '-1';    // nova fica por cima
+        antiga.style.zIndex = '-2';  // antiga fica por baixo
+        nova.classList.add('ativo'); // começa o fade de 2 segundos
+
+        trocando = true;
+        setTimeout(function () {
+          // Fade terminou: apaga a antiga na hora, sem animação
+          antiga.style.transition = 'none';
+          antiga.classList.remove('ativo');
+          void antiga.offsetWidth;
+          antiga.style.transition = '';
+          trocando = false;
+        }, 2000);
+
+        camadaAtual = 1 - camadaAtual;
+        console.log('Fundo ' + (indice + 1) + ' de ' + arquivos.length + ': ' + escolhido);
+      };
+      img.src = url;
+    }
+
+    async function carregarFundos() {
+      const resposta = await fetch('/api/backgrounds');
+      arquivos = await resposta.json();
+      if (arquivos.length === 0) return;
+
+      // Começa numa foto aleatória a cada vez que a página carrega
+      indice = Math.floor(Math.random() * arquivos.length);
+
+      mostrarFundo();
+    }
+
+    // Seta direita = próximo fundo, seta esquerda = fundo anterior
+    document.addEventListener('keydown', function (e) {
+      if (arquivos.length === 0 || trocando) return;
+      if (e.key === 'ArrowRight') {
+        indice = (indice + 1) % arquivos.length;
+        mostrarFundo();
+      }
+      if (e.key === 'ArrowLeft') {
+        indice = (indice - 1 + arquivos.length) % arquivos.length;
+        mostrarFundo();
+      }
+    });
+
+    carregarFundos();
+
+    // Troca para a próxima foto a cada 2 horas
+    const SEGUNDOS = 2 * 60 * 60; // 2 horas
+    setInterval(function () {
+      if (arquivos.length === 0 || trocando) return;
+      indice = (indice + 1) % arquivos.length;
+      mostrarFundo();
+    }, SEGUNDOS * 1000);
+</script>
 </body>
 </html>

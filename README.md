@@ -1,12 +1,13 @@
 # Painel Spotify
 
-Um painel estilo "dashboard" para deixar numa tela dedicada: relógio grande, o que está tocando no Spotify quase em tempo real, as próximas músicas da fila, temperatura da sua cidade, uso de CPU/RAM do computador e uma frase nova a cada dia — tudo num visual **minimalista noturno**, preto e branco, com fundo de textura.
+Um painel estilo "dashboard" para deixar numa tela dedicada: relógio grande, o que está tocando no Spotify quase em tempo real, as próximas músicas da fila, temperatura da sua cidade, uso de CPU/RAM do computador e uma frase nova a cada dia — tudo num visual **minimalista noturno**, preto e branco, com fundos que trocam sozinhos.
 
 ![Captura de tela do painel](screenshot.png)
 
 ## O que ele mostra
 
-- **Relógio e data** grandes, em fonte fina
+- **Relógio e data** grandes, em fonte fina, com os segundos pequenos ao lado
+- **Fundos rotativos** — jogue suas imagens em `public/backgrounds` e elas alternam sozinhas a cada 2 horas, com uma transição suave (fade) de 2 segundos
 - **Tocando agora** — capa do álbum (em preto e branco), música, artista, barra de progresso e tempos (decorridos e restantes)
   - A barra de progresso anda sozinha, de forma suave, entre as consultas ao Spotify
   - O botão central troca sozinho entre **pause** (tocando) e **play** (pausado)
@@ -119,17 +120,17 @@ Acesse **http://127.0.0.1:4123** no navegador. Pronto — o painel está funcion
 
 ```
 spotify-dashboard/
-├── server.js                # Backend: autenticação Spotify, now-playing, fila e CPU/RAM
+├── server.js                # Backend: autenticação Spotify, now-playing, fila, CPU/RAM e lista de fundos
 ├── .env.example             # Modelo das variáveis de ambiente
 ├── package.json
 └── public/
-    ├── index.html           # Estrutura da página (palco 1920x1080)
+    ├── index.html           # Estrutura da página (palco 1920x1080) e rodízio de fundos
     ├── style.css            # Visual (cores, fontes, posições)
     ├── script.js            # Lógica: relógio, now-playing, fila, barrinhas, clima, CPU/RAM
     ├── frases.js            # As 100 frases do dia
     ├── config.example.js    # Modelo da configuração pessoal (copie para config.js)
     ├── config.js            # Sua configuração (criado por você, fora do GitHub)
-    ├── fundo.png            # Imagem de fundo
+    ├── backgrounds/         # Suas imagens de fundo (jpg, png ou webp)
     └── fonts/               # Fontes locais (funciona sem internet)
 ```
 
@@ -137,13 +138,14 @@ spotify-dashboard/
 
 - **Nome, cidade e coordenadas**: `public/config.js` (passo 5 acima)
 - **Frases do dia**: `public/frases.js` — é uma lista simples, edite, troque ou acrescente frases à vontade (o ideal é até uns 45 caracteres, para caberem em 2 linhas). O painel mostra uma por dia, na ordem, e troca à meia-noite.
-- **Fundo**: substitua o `public/fundo.png` por outra imagem (de preferência escura e em 1920×1080 ou maior)
+- **Fundos**: coloque suas imagens (`.jpg`, `.png` ou `.webp`) na pasta `public/backgrounds`. Elas entram no rodízio em ordem alfabética (nomeie como `01-...`, `02-...` para controlar a ordem). De preferência imagens escuras, em 1920×1080 ou maior, porque o painel já aplica uma camada escura por cima. Para ver a próxima foto na hora, aperte a seta → do teclado (← volta). Imagens novas entram depois de recarregar a página.
 - **Cores**: variáveis `:root` no topo de `public/style.css` (`--ink`, `--void`, `--mid`, `--line`)
 - **Fontes**: Manrope (relógio e títulos), Inter (textos) e IBM Plex Mono (data e legendas), todas em `public/fonts/` e declaradas no topo do `style.css`. As três são livres (licença SIL OFL).
 - **Frequência de atualização**:
   - Spotify: `INTERVALO_MS` (3 s tocando) e `INTERVALO_PAUSADO_MS` (6 s pausado ou sem música), no começo do bloco "Tocando agora" do `script.js`
   - Fila "Em foco": ao trocar de música e a cada 60 s
   - Clima a cada 10 min, CPU/RAM a cada 5 s
+  - Fundos: trocam a cada 2 horas. Para mudar, altere a constante `SEGUNDOS` no `<script>` do fundo, no final do `public/index.html`
 
 ## Rodando em tela cheia (opcional)
 
@@ -176,6 +178,13 @@ O Spotify limita quantas consultas cada app pode fazer (erro 429) e mandou o pai
 ### A tela fica sem nome ou em branco, ou o console mostra "CONFIG is not defined"
 
 O arquivo `public/config.js` não existe. Crie-o a partir do modelo (passo 5): `cp public/config.example.js public/config.js`.
+
+### O fundo não aparece ou fica só preto
+
+- Confirme que existe a pasta `public/backgrounds` com pelo menos uma imagem `.jpg`, `.png` ou `.webp`
+- Abra `http://127.0.0.1:4123/api/backgrounds`: deve aparecer uma lista tipo `["1.png","2.jpg"]`. Se aparecer `[]`, a pasta está vazia
+- Se a rota `/api/backgrounds` der erro 404, o `server.js` está desatualizado: reinicie o processo Node (`Ctrl+C` e `npm start`)
+- Se a pasta estiver vazia, o painel mostra só uma cor escura de fundo
 
 ### O bloco "Em foco" não aparece
 
