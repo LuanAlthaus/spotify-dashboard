@@ -95,10 +95,11 @@
   
   <!-- Rodízio de fundos: lê as imagens de public/backgrounds -->
 <script>
+    document.documentElement.style.setProperty('--fade', CONFIG.fadeSegundos + 's');
     let arquivos = [];
     let indice = 0;
     let camadaAtual = 0;   // qual das 2 camadas vai receber a próxima foto
-    let trocando = false;  // true enquanto o fade de 2 segundos acontece
+    let trocando = false;  // true enquanto o fade acontece
 
     function mostrarFundo() {
       const escolhido = arquivos[indice];
@@ -124,7 +125,7 @@
           void antiga.offsetWidth;
           antiga.style.transition = '';
           trocando = false;
-        }, 2000);
+        }, CONFIG.fadeSegundos * 1000);
 
         camadaAtual = 1 - camadaAtual;
         console.log('Fundo ' + (indice + 1) + ' de ' + arquivos.length + ': ' + escolhido);
@@ -158,8 +159,8 @@
 
     carregarFundos();
 
-    // Troca para a próxima foto a cada 2 horas
-    const SEGUNDOS = 2 * 60 * 60; // 2 horas
+    // Troca para a próxima foto a cada X horas (vem do config.js)
+    const SEGUNDOS = CONFIG.trocaFundoHoras * 60 * 60;
     setInterval(function () {
       if (arquivos.length === 0 || trocando) return;
       indice = (indice + 1) % arquivos.length;

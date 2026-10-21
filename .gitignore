@@ -5,3 +5,4 @@ server.log
 .DS_Store
 *.bak
 public/config.js
+config.js

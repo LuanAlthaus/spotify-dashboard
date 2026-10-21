@@ -6,14 +6,14 @@ const express = require('express');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-require('dotenv').config();
+const config = require('./config');
 
 const app = express();
-const PORT = process.env.PORT || 4123;
+const PORT = config.porta;
 
-const CLIENT_ID = process.env.SPOTIFY_CLIENT_ID;
-const CLIENT_SECRET = process.env.SPOTIFY_CLIENT_SECRET;
-const REDIRECT_URI = process.env.SPOTIFY_REDIRECT_URI || `http://127.0.0.1:${PORT}/callback`;
+const CLIENT_ID = config.spotifyClientId;
+const CLIENT_SECRET = config.spotifyClientSecret;
+const REDIRECT_URI = `http://127.0.0.1:${PORT}/callback`;
 const TOKEN_FILE = path.join(__dirname, 'tokens.json');
 
 function saveTokens(tokens) {
@@ -24,6 +24,19 @@ function loadTokens() {
   if (!fs.existsSync(TOKEN_FILE)) return null;
   return JSON.parse(fs.readFileSync(TOKEN_FILE, 'utf-8'));
 }
+// Gera o config.js que o index.html pede (só dados públicos, sem segredos)
+app.get('/config.js', (req, res) => {
+  const publico = {
+    displayName: config.nome,
+    cityName: config.cidade,
+    latitude: config.latitude,
+    longitude: config.longitude,
+    trocaFundoHoras: config.trocaFundoHoras,
+    fadeSegundos: config.fadeSegundos
+  };
+  res.type('application/javascript');
+  res.send('const CONFIG = ' + JSON.stringify(publico) + ';');
+});
 
 app.use(express.static(path.join(__dirname, 'public')));
 
