@@ -289,7 +289,7 @@ const ICONES_SERVICO = {
   filebrowser: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M3 6h6l2 2h10v11H3z"/></svg>`,
 };
 
-const SLOTS_VAZIOS = 2;
+const SLOTS_VAZIOS = 3;
 
 async function updateDocker() {
   const grid = document.getElementById('svc-grid');
