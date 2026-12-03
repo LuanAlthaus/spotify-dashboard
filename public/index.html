@@ -15,111 +15,169 @@
   <!-- Palco fixo de 1920x1080 (o script.js escala para a tela) -->
   <main class="stage" id="stage">
 
-    <!-- Relógio e data -->
-    <div class="clock" id="clock">--:--</div>
-    <div class="date" id="date">---</div>
-
-    <!-- Topo direito: nome, clima e sistema -->
-    <div class="user-name" id="user-name"></div>
-    <div class="vline v1"></div>
-    <div class="weather">
-      <div class="weather-row">
-        <span id="weather-icon"></span>
-        <span class="weather-temp" id="weather-temp">--°C</span>
+    <!-- Cabeçalho: relógio e clima -->
+    <header class="top">
+      <div class="top-left">
+        <div class="label">Personal server / dashboard</div>
+        <div class="clock" id="clock">--:--</div>
+        <div class="date" id="date">---</div>
       </div>
-      <div class="weather-city" id="weather-city"></div>
-      <div class="stats-line">
-        <span>CPU <b id="stat-cpu">--%</b></span>
-        <span>RAM <b id="stat-ram">--%</b></span>
+
+      <div class="weather">
+        <div class="weather-row">
+          <span id="weather-icon"></span>
+          <span class="weather-temp" id="weather-temp">--°C</span>
+        </div>
+        <div class="weather-city" id="weather-city"></div>
+        <div class="weather-extra" id="weather-extra"></div>
       </div>
-    </div>
+    </header>
 
-    <div class="hline"></div>
+    <!-- Linha 1: Spotify e Sistema -->
+    <section class="row">
 
-    <!-- Tocando agora -->
-    <section class="player">
-      <div class="np-idle" id="np-idle">Silêncio no momento</div>
+      <div class="panel player">
+        <div class="label">Tocando agora</div>
 
-      <div class="np-active" id="np-active" hidden>
-        <img class="np-art" id="np-art" alt="" />
-        <div class="np-info">
-          <div class="label">Tocando agora</div>
-          <div class="np-track" id="np-track"></div>
-          <div class="np-artist" id="np-artist"></div>
+        <div class="np-idle" id="np-idle">Silêncio no momento</div>
 
-          <div class="progress"><div class="progress-fill" id="np-progress"></div></div>
-          <div class="times">
-            <span id="np-time-now">0:00</span>
-            <span id="np-time-left">-0:00</span>
+        <div class="np-active" id="np-active" hidden>
+          <img class="np-art" id="np-art" alt="" />
+
+          <div class="np-info">
+            <div class="np-track" id="np-track"></div>
+            <div class="np-artist" id="np-artist"></div>
+
+            <div class="progress"><div class="progress-fill" id="np-progress"></div></div>
+            <div class="times">
+              <span id="np-time-now">0:00</span>
+              <span id="np-time-left">-0:00</span>
+            </div>
+
+            <!-- Botões só visuais (o de pause/play troca sozinho) -->
+            <div class="controls">
+              <svg viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="5" width="2.2" height="14"/><path d="M19 5v14L8 12z"/></svg>
+              <div class="play-btn">
+                <svg id="icon-pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+                <svg id="icon-play" viewBox="0 0 24 24" fill="currentColor" style="display:none"><path d="M7 4v16l13-8z"/></svg>
+              </div>
+              <svg viewBox="0 0 24 24" fill="currentColor"><rect x="17.8" y="5" width="2.2" height="14"/><path d="M5 5v14l11-7z"/></svg>
+            </div>
           </div>
 
-          <!-- Botões só decorativos (o de pause/play troca sozinho) -->
-          <div class="controls">
-            <svg viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="5" width="2.2" height="14"/><path d="M19 5v14L8 12z"/></svg>
-            <div class="play-btn">
-              <svg id="icon-pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
-              <svg id="icon-play" viewBox="0 0 24 24" fill="currentColor" style="display:none"><path d="M7 4v16l13-8z"/></svg>
-            </div>
-            <svg viewBox="0 0 24 24" fill="currentColor"><rect x="17.8" y="5" width="2.2" height="14"/><path d="M5 5v14l11-7z"/></svg>
-            <div class="bars" id="bars"></div>
+          <div class="up" id="queue" hidden>
+            <div class="label">Em seguida</div>
+            <div class="queue-list" id="queue-list"></div>
           </div>
         </div>
       </div>
-    </section>
 
-    <div class="vline v2"></div>
+      <div class="panel system">
+        <div class="label">Sistema</div>
 
-    <!-- Em foco (fila) -->
-    <section class="queue" id="queue" hidden>
-      <div class="label">Em foco</div>
-      <div class="queue-list" id="queue-list"></div>
-    </section>
+        <div class="meter">
+          <span class="label">CPU</span>
+          <div class="bar"><i id="bar-cpu"></i></div>
+          <b id="stat-cpu">--%</b>
+        </div>
+        <div class="meter">
+          <span class="label">RAM</span>
+          <div class="bar"><i id="bar-ram"></i></div>
+          <b id="stat-ram">--%</b>
+        </div>
+        <div class="meter">
+          <span class="label">Disco</span>
+          <div class="bar"><i id="bar-disk"></i></div>
+          <b id="stat-disk">--%</b>
+        </div>
 
-    <div class="vline v3"></div>
-
-    <!-- Hoje -->
-    <section class="today">
-      <div class="label">Hoje</div>
-      <div class="today-date">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="3" y="5" width="18" height="16" rx="1"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
-        <span id="today-date">--</span>
+        <div class="sys-foot">
+          <div>
+            <span class="label">Uptime</span>
+            <b id="stat-uptime">--</b>
+          </div>
+          <div>
+            <span class="label">Temp.</span>
+            <b id="stat-temp">--</b>
+          </div>
+        </div>
       </div>
-      <div class="today-phrase" id="today-phrase"></div>
+
     </section>
+
+    <!-- Linha 2: Rede e Serviços -->
+    <section class="row">
+
+      <div class="panel network">
+        <div class="label">Rede</div>
+        <div class="net-body">
+          <div class="net-col">
+            <span class="label">Download</span>
+            <div><b id="net-down">--</b> <small>Mbps</small></div>
+            <svg class="spark" id="spark-down" viewBox="0 0 300 60" preserveAspectRatio="none">
+              <polyline/>
+            </svg>
+          </div>
+          <div class="net-col">
+            <span class="label">Upload</span>
+            <div><b id="net-up">--</b> <small>Mbps</small></div>
+            <svg class="spark spark-up" id="spark-up" viewBox="0 0 300 60" preserveAspectRatio="none">
+              <polyline/>
+            </svg>
+          </div>
+          <div class="net-ping">
+            <span class="label">Ping</span>
+            <div><b id="net-ping">--</b> <small>ms</small></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel services">
+        <div class="svc-head">
+          <div class="label">Serviços</div>
+          <b id="svc-count">0 / 0</b>
+        </div>
+        <div class="svc-grid" id="svc-grid"></div>
+      </div>
+
+    </section>
+
+    <!-- Rodapé -->
+    <footer class="status">
+      <span class="label">Server status</span>
+      <span class="status-text" id="status-text">--</span>
+    </footer>
 
   </main>
 
   <script src="config.js"></script>
-  <script src="frases.js"></script>
   <script src="script.js"></script>
-  
+
   <!-- Rodízio de fundos: lê as imagens de public/backgrounds -->
-<script>
+  <script>
     document.documentElement.style.setProperty('--fade', CONFIG.fadeSegundos + 's');
     let arquivos = [];
     let indice = 0;
-    let camadaAtual = 0;   // qual das 2 camadas vai receber a próxima foto
-    let trocando = false;  // true enquanto o fade acontece
+    let camadaAtual = 0;
+    let trocando = false;
 
     function mostrarFundo() {
       const escolhido = arquivos[indice];
       const url = '/backgrounds/' + escolhido;
 
-      // Carrega a imagem antes, para o fade não começar com a foto em branco
       const img = new Image();
       img.onload = function () {
         const camadas = document.querySelectorAll('.bg-layer');
         const nova = camadas[camadaAtual];
         const antiga = camadas[1 - camadaAtual];
 
-        nova.style.backgroundImage = "linear-gradient(rgba(8,8,8,0.6), rgba(8,8,8,0.6)), url('" + url + "')";
-        nova.style.zIndex = '-1';    // nova fica por cima
-        antiga.style.zIndex = '-2';  // antiga fica por baixo
-        nova.classList.add('ativo'); // começa o fade de 2 segundos
+        nova.style.backgroundImage = "linear-gradient(rgba(8,10,8,0.65), rgba(8,10,8,0.65)), url('" + url + "')";
+        nova.style.zIndex = '-1';
+        antiga.style.zIndex = '-2';
+        nova.classList.add('ativo');
 
         trocando = true;
         setTimeout(function () {
-          // Fade terminou: apaga a antiga na hora, sem animação
           antiga.style.transition = 'none';
           antiga.classList.remove('ativo');
           void antiga.offsetWidth;
@@ -128,7 +186,6 @@
         }, CONFIG.fadeSegundos * 1000);
 
         camadaAtual = 1 - camadaAtual;
-        console.log('Fundo ' + (indice + 1) + ' de ' + arquivos.length + ': ' + escolhido);
       };
       img.src = url;
     }
@@ -137,14 +194,10 @@
       const resposta = await fetch('/api/backgrounds');
       arquivos = await resposta.json();
       if (arquivos.length === 0) return;
-
-      // Começa numa foto aleatória a cada vez que a página carrega
       indice = Math.floor(Math.random() * arquivos.length);
-
       mostrarFundo();
     }
 
-    // Seta direita = próximo fundo, seta esquerda = fundo anterior
     document.addEventListener('keydown', function (e) {
       if (arquivos.length === 0 || trocando) return;
       if (e.key === 'ArrowRight') {
@@ -159,13 +212,12 @@
 
     carregarFundos();
 
-    // Troca para a próxima foto a cada X horas (vem do config.js)
     const SEGUNDOS = CONFIG.trocaFundoHoras * 60 * 60;
     setInterval(function () {
       if (arquivos.length === 0 || trocando) return;
       indice = (indice + 1) % arquivos.length;
       mostrarFundo();
     }, SEGUNDOS * 1000);
-</script>
+  </script>
 </body>
 </html>

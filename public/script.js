@@ -1,5 +1,4 @@
 // Os dados pessoais (nome, cidade, coordenadas) ficam em config.js
-// As frases do dia ficam em frases.js
 
 // ---------- Palco fixo 1920x1080 (escala para qualquer tela) ----------
 const stageEl = document.getElementById('stage');
@@ -11,34 +10,20 @@ function ajustarPalco() {
 ajustarPalco();
 window.addEventListener('resize', ajustarPalco);
 
-// ---------- Relógio, data e frase do dia ----------
+// ---------- Relógio e data ----------
 const clockEl = document.getElementById('clock');
 const dateEl = document.getElementById('date');
-const todayDateEl = document.getElementById('today-date');
-const phraseEl = document.getElementById('today-phrase');
 
-const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
-const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-const MESES_LONGOS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-
-let ultimoDia = -1;
+const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
 function tickClock() {
   const now = new Date();
   const hh = String(now.getHours()).padStart(2, '0');
   const mm = String(now.getMinutes()).padStart(2, '0');
   const ss = String(now.getSeconds()).padStart(2, '0');
-
   clockEl.innerHTML = `${hh}:${mm}<span class="clock-sec">:${ss}</span>`;
-  dateEl.textContent = `${DIAS[now.getDay()]}, ${now.getDate()} ${MESES[now.getMonth()]}`;
-  todayDateEl.textContent = `${now.getDate()} de ${MESES_LONGOS[now.getMonth()]}`;
-
-  // número do dia (muda à meia-noite) -> escolhe a frase da lista
-  const diaAtual = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
-  if (diaAtual !== ultimoDia) {
-    ultimoDia = diaAtual;
-    phraseEl.textContent = FRASES[diaAtual % FRASES.length];
-  }
+  dateEl.textContent = `${DIAS[now.getDay()]}, ${now.getDate()} de ${MESES[now.getMonth()]}`;
 }
 tickClock();
 setInterval(tickClock, 1000);
@@ -57,11 +42,9 @@ const iconPlay = document.getElementById('icon-play');
 const queueEl = document.getElementById('queue');
 const queueList = document.getElementById('queue-list');
 
-// Tempo entre consultas ao Spotify (o Spotify limita quem consulta demais)
 const INTERVALO_MS = 3000;          // tocando
 const INTERVALO_PAUSADO_MS = 6000;  // pausado ou sem música
 
-// Estado atual da música (a barra de progresso anda sozinha entre as consultas)
 let temMusica = false;
 let tocando = false;
 let progressoMs = 0;
@@ -90,7 +73,6 @@ function mostrarSilencio(texto) {
   npIdle.hidden = false;
   npActive.hidden = true;
   queueEl.hidden = true;
-  animarBarras();
 }
 
 function mostrarPlayPause() {
@@ -105,7 +87,7 @@ async function fetchNowPlaying() {
     const data = await res.json();
 
     if (data.rateLimited) {
-      proxima = ((data.retryAfter || 5) + 1) * 1000; // Spotify pediu pra esperar
+      proxima = ((data.retryAfter || 5) + 1) * 1000;
       const volta = new Date(Date.now() + proxima);
       const hh = String(volta.getHours()).padStart(2, '0');
       const mm = String(volta.getMinutes()).padStart(2, '0');
@@ -114,8 +96,6 @@ async function fetchNowPlaying() {
       mostrarSilencio();
       proxima = INTERVALO_PAUSADO_MS;
     } else {
-      const tocandoAntes = tocando;
-
       temMusica = true;
       tocando = data.playing;
       progressoMs = data.progressMs;
@@ -125,7 +105,6 @@ async function fetchNowPlaying() {
       npIdle.hidden = true;
       npActive.hidden = false;
 
-      // música nova: troca capa, textos e busca a fila
       if (data.id !== musicaId) {
         musicaId = data.id;
         npTrack.textContent = data.track;
@@ -135,11 +114,9 @@ async function fetchNowPlaying() {
       }
 
       mostrarPlayPause();
-      if (tocando !== tocandoAntes) animarBarras();
 
       if (!tocando) proxima = INTERVALO_PAUSADO_MS;
 
-      // se a música está acabando, consulta logo depois do fim
       const falta = duracaoMs - progressoMs;
       if (tocando && falta > 0 && falta < 1000) proxima = falta + 250;
     }
@@ -150,7 +127,6 @@ async function fetchNowPlaying() {
   agendarConsulta(proxima);
 }
 
-// Barra e tempos andam localmente 5x por segundo
 function atualizarProgresso() {
   if (!temMusica) return;
   let atual = progressoMs;
@@ -165,7 +141,7 @@ setInterval(atualizarProgresso, 200);
 
 fetchNowPlaying();
 
-// ---------- Em foco (fila) ----------
+// ---------- Em seguida (fila) ----------
 async function fetchQueue() {
   try {
     const res = await fetch('/api/queue');
@@ -207,25 +183,7 @@ function desenharFila(lista) {
   });
 }
 
-// atualiza a fila de vez em quando (caso você adicione músicas nela)
 setInterval(() => { if (temMusica) fetchQueue(); }, 60000);
-
-// ---------- Barrinhas (discretas e lentas) ----------
-const barsEl = document.getElementById('bars');
-const QTD_BARRAS = 28;
-for (let i = 0; i < QTD_BARRAS; i++) {
-  barsEl.appendChild(document.createElement('span'));
-}
-
-function animarBarras() {
-  const barras = barsEl.children;
-  for (let i = 0; i < barras.length; i++) {
-    const formato = Math.sin(Math.PI * (i + 0.5) / QTD_BARRAS); // mais alta no meio
-    const altura = tocando ? 3 + Math.random() * 26 * formato : 3;
-    barras[i].style.height = `${altura}px`;
-  }
-}
-setInterval(animarBarras, 900);
 
 // ---------- Clima ----------
 const ATTR = 'fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"';
@@ -238,31 +196,85 @@ const ICONES = {
 
 async function updateWeather() {
   try {
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${CONFIG.latitude}&longitude=${CONFIG.longitude}&current_weather=true`;
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${CONFIG.latitude}&longitude=${CONFIG.longitude}&current=temperature_2m,apparent_temperature,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&timezone=auto`;
     const res = await fetch(url);
     const data = await res.json();
-    const clima = data.current_weather;
+    const c = data.current;
+    const d = data.daily;
 
-    document.getElementById('weather-temp').textContent = Math.round(clima.temperature) + '°C';
+    document.getElementById('weather-temp').textContent = Math.round(c.temperature_2m) + '°C';
+    document.getElementById('weather-extra').textContent =
+      `Sensação ${Math.round(c.apparent_temperature)}°C  ·  ↑ ${Math.round(d.temperature_2m_max[0])}°  ↓ ${Math.round(d.temperature_2m_min[0])}°`;
 
     let icone = ICONES.nuvem;
-    if (clima.weathercode <= 1) icone = clima.is_day ? ICONES.sol : ICONES.lua;
-    if (clima.weathercode >= 51) icone = ICONES.chuva;
+    if (c.weather_code <= 1) icone = c.is_day ? ICONES.sol : ICONES.lua;
+    if (c.weather_code >= 51) icone = ICONES.chuva;
     document.getElementById('weather-icon').innerHTML = icone;
   } catch (err) {
-    console.error('Erro ao buscar temperatura:', err);
+    console.error('Erro ao buscar clima:', err);
   }
 }
 updateWeather();
 setInterval(updateWeather, 10 * 60 * 1000);
 
-// ---------- Estatísticas do servidor ----------
+// ---------- Sistema e rede ----------
+const MAX_PONTOS = 60;
+const historicoRede = { down: [], up: [] };
+
+function formatarUptime(segundos) {
+  if (segundos == null) return '--';
+  const d = Math.floor(segundos / 86400);
+  const h = Math.floor((segundos % 86400) / 3600);
+  const m = Math.floor((segundos % 3600) / 60);
+  return `${String(d).padStart(2, '0')}d ${h}h ${m}m`;
+}
+
+function atualizarBarra(id, valor) {
+  const el = document.getElementById(id);
+  el.style.width = (valor ?? 0) + '%';
+  el.classList.toggle('hot', valor >= 85);
+}
+
+function desenharSpark(id, lista) {
+  const max = Math.max(1, ...lista);
+  const pontos = lista
+    .map((v, i) => `${((i * 300) / (MAX_PONTOS - 1)).toFixed(1)},${(58 - (v / max) * 54).toFixed(1)}`)
+    .join(' ');
+  document.getElementById(id).querySelector('polyline').setAttribute('points', pontos);
+}
+
+function atualizarRede(down, up) {
+  document.getElementById('net-down').textContent = down == null ? '--' : down.toFixed(1);
+  document.getElementById('net-up').textContent = up == null ? '--' : up.toFixed(1);
+
+  if (down != null) {
+    historicoRede.down.push(down);
+    if (historicoRede.down.length > MAX_PONTOS) historicoRede.down.shift();
+    desenharSpark('spark-down', historicoRede.down);
+  }
+  if (up != null) {
+    historicoRede.up.push(up);
+    if (historicoRede.up.length > MAX_PONTOS) historicoRede.up.shift();
+    desenharSpark('spark-up', historicoRede.up);
+  }
+}
+
 async function updateSystemStats() {
   try {
-    const res = await fetch('/api/system-stats');
-    const data = await res.json();
-    document.getElementById('stat-cpu').textContent = data.cpu + '%';
-    document.getElementById('stat-ram').textContent = data.ram + '%';
+    const d = await (await fetch('/api/system-stats')).json();
+
+    document.getElementById('stat-cpu').textContent = d.cpu + '%';
+    document.getElementById('stat-ram').textContent = d.ram + '%';
+    document.getElementById('stat-disk').textContent = d.disk == null ? '--' : d.disk + '%';
+    atualizarBarra('bar-cpu', d.cpu);
+    atualizarBarra('bar-ram', d.ram);
+    atualizarBarra('bar-disk', d.disk);
+
+    document.getElementById('stat-uptime').textContent = formatarUptime(d.uptime);
+    document.getElementById('stat-temp').textContent = d.temp == null ? '--' : d.temp + '°C';
+
+    document.getElementById('net-ping').textContent = d.net.ping ?? '--';
+    atualizarRede(d.net.down, d.net.up);
   } catch (err) {
     console.error('Erro ao buscar stats do servidor:', err);
   }
@@ -270,6 +282,59 @@ async function updateSystemStats() {
 updateSystemStats();
 setInterval(updateSystemStats, 5000);
 
-// ---------- Nome e cidade (vêm do config.js) ----------
-document.getElementById('user-name').textContent = CONFIG.displayName;
+// ---------- Serviços (Docker) ----------
+const ICONES_SERVICO = {
+  homeassistant: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/></svg>`,
+  minecraft: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 12l9-5M12 12v10M12 12L3 7"/></svg>`,
+  filebrowser: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M3 6h6l2 2h10v11H3z"/></svg>`,
+};
+
+const SLOTS_VAZIOS = 2;
+
+async function updateDocker() {
+  const grid = document.getElementById('svc-grid');
+  const statusEl = document.getElementById('status-text');
+  let lista = [];
+  let erro = false;
+
+  try {
+    const d = await (await fetch('/api/docker')).json();
+    lista = d.services || [];
+    erro = !!d.error;
+  } catch (err) {
+    erro = true;
+  }
+
+  grid.innerHTML = '';
+  lista.forEach((s) => {
+    const el = document.createElement('div');
+    el.className = 'slot ' + (s.running ? 'on' : 'off');
+    el.title = s.nome;
+    el.innerHTML = ICONES_SERVICO[s.key] || '';
+    grid.appendChild(el);
+  });
+  for (let i = 0; i < SLOTS_VAZIOS; i++) {
+    const el = document.createElement('div');
+    el.className = 'slot empty';
+    grid.appendChild(el);
+  }
+
+  const ativos = lista.filter((s) => s.running).length;
+  document.getElementById('svc-count').textContent = `${ativos} / ${lista.length}`;
+
+  if (erro) {
+    statusEl.textContent = 'DOCKER INDISPONÍVEL';
+    statusEl.className = 'status-text warn';
+  } else if (lista.length && ativos === lista.length) {
+    statusEl.textContent = 'TODOS OS SERVIÇOS OK';
+    statusEl.className = 'status-text';
+  } else {
+    statusEl.textContent = `${lista.length - ativos} SERVIÇO(S) PARADO(S)`;
+    statusEl.className = 'status-text warn';
+  }
+}
+updateDocker();
+setInterval(updateDocker, 10000);
+
+// ---------- Cidade (vem do config.js) ----------
 document.getElementById('weather-city').textContent = CONFIG.cityName;
