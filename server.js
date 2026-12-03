@@ -1,13 +1,16 @@
 // server.js
 // Backend simples: autentica no Spotify (uma vez, via /login),
-// guarda o refresh_token, e expõe /api/now-playing para o painel consultar.
+// guarda o refresh_token, e expõe as rotas que o painel consulta.
 
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const { execFile } = require('child_process');
+const { promisify } = require('util');
 const config = require('./config');
 
+const execFileP = promisify(execFile);
 const app = express();
 const PORT = config.porta;
 
@@ -15,6 +18,15 @@ const CLIENT_ID = config.spotifyClientId;
 const CLIENT_SECRET = config.spotifyClientSecret;
 const REDIRECT_URI = `http://127.0.0.1:${PORT}/callback`;
 const TOKEN_FILE = path.join(__dirname, 'tokens.json');
+const PLATAFORMA = os.platform(); // 'linux', 'win32', etc.
+
+// Serviços que aparecem no painel (ícones com slots).
+// "match" são palavras que aparecem no nome ou na imagem do container.
+const SERVICOS = [
+  { key: 'homeassistant', nome: 'Home Assistant', match: ['homeassistant', 'home-assistant'] },
+  { key: 'minecraft', nome: 'Minecraft', match: ['minecraft'] },
+  { key: 'filebrowser', nome: 'Filebrowser', match: ['filebrowser'] },
+];
 
 function saveTokens(tokens) {
   fs.writeFileSync(TOKEN_FILE, JSON.stringify(tokens, null, 2));
@@ -24,6 +36,7 @@ function loadTokens() {
   if (!fs.existsSync(TOKEN_FILE)) return null;
   return JSON.parse(fs.readFileSync(TOKEN_FILE, 'utf-8'));
 }
+
 // Gera o config.js que o index.html pede (só dados públicos, sem segredos)
 app.get('/config.js', (req, res) => {
   const publico = {
@@ -200,6 +213,8 @@ app.get('/api/queue', async (req, res) => {
   }
 });
 
+// ---------- Estatísticas do servidor ----------
+
 function getCpuUsage() {
   return new Promise((resolve) => {
     const start = os.cpus();
@@ -221,13 +236,145 @@ function getCpuUsage() {
   });
 }
 
-// Rota que o painel consulta pra mostrar uso de CPU/RAM do servidor
+// Disco: porcentagem usada da unidade onde o projeto está
+async function medirDisco() {
+  try {
+    const raiz = PLATAFORMA === 'win32' ? path.parse(__dirname).root : '/';
+    const s = await fs.promises.statfs(raiz);
+    const total = s.blocks * s.bsize;
+    const livre = s.bavail * s.bsize;
+    return Math.round(100 * (total - livre) / total);
+  } catch (err) {
+    return null;
+  }
+}
+
+// Temperatura do processador (só Linux; no Windows volta null)
+function lerTemperatura() {
+  if (PLATAFORMA !== 'linux') return null;
+  try {
+    const miligraus = Number(fs.readFileSync('/sys/class/thermal/thermal_zone0/temp', 'utf-8'));
+    return Math.round(miligraus / 1000);
+  } catch (err) {
+    return null;
+  }
+}
+
+// Rede: lê os bytes recebidos/enviados (só Linux) e calcula Mbps
+// desde a última consulta. A primeira consulta sempre mostra 0.
+let ultimaRede = null;
+
+function lerContadoresRede() {
+  const linhas = fs.readFileSync('/proc/net/dev', 'utf-8').split('\n').slice(2);
+  let rx = 0;
+  let tx = 0;
+  for (const linha of linhas) {
+    const [nome, resto] = linha.split(':');
+    if (!resto || nome.trim() === 'lo') continue;
+    const campos = resto.trim().split(/\s+/);
+    rx += Number(campos[0]);
+    tx += Number(campos[8]);
+  }
+  return { rx, tx };
+}
+
+async function medirRede() {
+  if (PLATAFORMA !== 'linux') return { down: null, up: null };
+  try {
+    const agora = Date.now();
+    const atual = lerContadoresRede();
+    let down = 0;
+    let up = 0;
+    if (ultimaRede) {
+      const segundos = (agora - ultimaRede.t) / 1000;
+      if (segundos > 0) {
+        down = ((atual.rx - ultimaRede.rx) * 8) / segundos / 1e6;
+        up = ((atual.tx - ultimaRede.tx) * 8) / segundos / 1e6;
+      }
+    }
+    ultimaRede = { ...atual, t: agora };
+    return { down: Math.max(0, +down.toFixed(1)), up: Math.max(0, +up.toFixed(1)) };
+  } catch (err) {
+    return { down: null, up: null };
+  }
+}
+
+// Ping: manda 1 pacote para 1.1.1.1 e lê o tempo de resposta
+async function medirPing() {
+  const args = PLATAFORMA === 'win32'
+    ? ['-n', '1', '-w', '1000', '1.1.1.1']
+    : ['-c', '1', '-W', '1', '1.1.1.1'];
+  try {
+    const { stdout } = await execFileP('ping', args, { timeout: 3000 });
+    const m = stdout.match(/(?:time|tempo|tiempo)[=<]\s*([\d.]+)\s*ms/i);
+    return m ? Math.round(Number(m[1])) : null;
+  } catch (err) {
+    return null;
+  }
+}
+
+// Rota que o painel consulta pra mostrar uso do servidor
 app.get('/api/system-stats', async (req, res) => {
-  const cpu = await getCpuUsage();
+  const [cpu, disk, rede, ping] = await Promise.all([
+    getCpuUsage(),
+    medirDisco(),
+    medirRede(),
+    medirPing(),
+  ]);
   const totalMem = os.totalmem();
   const freeMem = os.freemem();
   const ram = Math.round(100 * (totalMem - freeMem) / totalMem);
-  res.json({ cpu, ram });
+
+  res.json({
+    cpu,
+    ram,
+    disk,
+    uptime: Math.floor(os.uptime()),
+    temp: lerTemperatura(),
+    net: { down: rede.down, up: rede.up, ping },
+  });
+});
+
+// ---------- Docker ----------
+
+// Status dos serviços (rodando ou não). Se o Docker não estiver disponível,
+// todos voltam como "não encontrados", e o painel mostra os slots apagados.
+app.get('/api/docker', async (req, res) => {
+  let containers = [];
+  try {
+    const { stdout } = await execFileP(
+      'docker',
+      ['ps', '-a', '--format', '{{.Names}}|{{.Image}}|{{.State}}'],
+      { timeout: 5000 }
+    );
+    containers = stdout
+      .split('\n')
+      .filter(Boolean)
+      .map((linha) => {
+        const [name, image, state] = linha.split('|');
+        return { name, image, state };
+      });
+  } catch (err) {
+    return res.json({
+      error: 'DOCKER_UNAVAILABLE',
+      services: SERVICOS.map((s) => ({ key: s.key, nome: s.nome, found: false, running: false })),
+    });
+  }
+
+  const services = SERVICOS.map((s) => {
+    const container = containers.find((c) => {
+      const texto = `${c.name} ${c.image}`.toLowerCase();
+      return s.match.some((palavra) => texto.includes(palavra));
+    });
+    return {
+      key: s.key,
+      nome: s.nome,
+      found: !!container,
+      running: container ? container.state === 'running' : false,
+    };
+  });
+
+  res.json({ services });
 });
 
 // Lista as imagens da pasta public/backgrounds para o painel trocar o fundo
