@@ -338,3 +338,6 @@ setInterval(updateDocker, 10000);
 
 // ---------- Cidade (vem do config.js) ----------
 document.getElementById('weather-city').textContent = CONFIG.cityName;
+
+// ---------- Nome (vem do config.js) ----------
+document.getElementById('user-name').textContent = CONFIG.displayName;
