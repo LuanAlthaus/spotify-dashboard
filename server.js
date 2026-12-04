@@ -21,12 +21,33 @@ const TOKEN_FILE = path.join(__dirname, 'tokens.json');
 const PLATAFORMA = os.platform(); // 'linux', 'win32', etc.
 
 // Serviços que aparecem no painel (ícones com slots).
-// "match" são palavras que aparecem no nome ou na imagem do container.
+// tipo 'docker': procura um container pelo nome ou imagem (campo "match").
+// tipo 'systemd': procura uma unidade do systemd pelo nome (campo "unidade").
 const SERVICOS = [
-  { key: 'homeassistant', nome: 'Home Assistant', match: ['homeassistant', 'home-assistant'] },
-  { key: 'minecraft', nome: 'Minecraft', match: ['minecraft'] },
-  { key: 'filebrowser', nome: 'Filebrowser', match: ['filebrowser'] },
+  { key: 'homeassistant', nome: 'Home Assistant', tipo: 'docker', match: ['homeassistant', 'home-assistant'] },
+  { key: 'minecraft', nome: 'Minecraft', tipo: 'docker', match: ['minecraft'] },
+  { key: 'filebrowser', nome: 'Filebrowser', tipo: 'systemd', unidade: 'filebrowser' },
 ];
+
+// Verifica uma unidade do systemd (ex.: filebrowser.service)
+async function statusSystemd(unidade) {
+  try {
+    const { stdout: existe } = await execFileP(
+      'systemctl', ['list-unit-files', `${unidade}.service`, '--no-legend'], { timeout: 3000 }
+    );
+    if (!existe.trim()) return { found: false, running: false };
+
+    // "is-active" sai com código de erro quando o serviço está parado,
+    // por isso pegamos a saída mesmo assim
+    const { stdout } = await execFileP(
+      'systemctl', ['is-active', `${unidade}.service`], { timeout: 3000 }
+    ).catch((err) => ({ stdout: err.stdout || '' }));
+
+    return { found: true, running: stdout.trim() === 'active' };
+  } catch (err) {
+    return { found: false, running: false };
+  }
+}
 
 function saveTokens(tokens) {
   fs.writeFileSync(TOKEN_FILE, JSON.stringify(tokens, null, 2));
@@ -335,12 +356,13 @@ app.get('/api/system-stats', async (req, res) => {
   });
 });
 
-// ---------- Docker ----------
+// ---------- Serviços (Docker e systemd) ----------
 
-// Status dos serviços (rodando ou não). Se o Docker não estiver disponível,
-// todos voltam como "não encontrados", e o painel mostra os slots apagados.
+// Status dos serviços. Se o Docker não estiver disponível, os serviços
+// do tipo docker voltam como "não encontrados", e os do systemd continuam funcionando.
 app.get('/api/docker', async (req, res) => {
   let containers = [];
+  let dockerOk = true;
   try {
     const { stdout } = await execFileP(
       'docker',
@@ -355,13 +377,19 @@ app.get('/api/docker', async (req, res) => {
         return { name, image, state };
       });
   } catch (err) {
-    return res.json({
-      error: 'DOCKER_UNAVAILABLE',
-      services: SERVICOS.map((s) => ({ key: s.key, nome: s.nome, found: false, running: false })),
-    });
+    dockerOk = false;
   }
 
-  const services = SERVICOS.map((s) => {
+  const services = await Promise.all(SERVICOS.map(async (s) => {
+    if (s.tipo === 'systemd') {
+      const st = await statusSystemd(s.unidade);
+      return { key: s.key, nome: s.nome, ...st };
+    }
+
+    if (!dockerOk) {
+      return { key: s.key, nome: s.nome, found: false, running: false };
+    }
+
     const container = containers.find((c) => {
       const texto = `${c.name} ${c.image}`.toLowerCase();
       return s.match.some((palavra) => texto.includes(palavra));
@@ -372,9 +400,9 @@ app.get('/api/docker', async (req, res) => {
       found: !!container,
       running: container ? container.state === 'running' : false,
     };
-  });
+  }));
 
-  res.json({ services });
+  res.json(dockerOk ? { services } : { error: 'DOCKER_UNAVAILABLE', services });
 });
 
 // Lista as imagens da pasta public/backgrounds para o painel trocar o fundo
