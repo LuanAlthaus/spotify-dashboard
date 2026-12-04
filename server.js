@@ -25,7 +25,7 @@ const PLATAFORMA = os.platform(); // 'linux', 'win32', etc.
 // tipo 'systemd': procura uma unidade do systemd pelo nome (campo "unidade").
 const SERVICOS = [
   { key: 'homeassistant', nome: 'Home Assistant', tipo: 'docker', match: ['homeassistant', 'home-assistant'] },
-  { key: 'minecraft', nome: 'Minecraft', tipo: 'docker', match: ['minecraft'] },
+  { key: 'minecraft', nome: 'Minecraft', tipo: 'processo', busca: 'server.jar' },
   { key: 'filebrowser', nome: 'Filebrowser', tipo: 'systemd', unidade: 'filebrowser' },
 ];
 
@@ -46,6 +46,17 @@ async function statusSystemd(unidade) {
     return { found: true, running: stdout.trim() === 'active' };
   } catch (err) {
     return { found: false, running: false };
+  }
+}
+
+// Verifica se um processo com o texto dado está rodando (ex.: server.jar do Minecraft)
+async function statusProcesso(textoBusca) {
+  try {
+    const { stdout } = await execFileP('pgrep', ['-f', textoBusca], { timeout: 3000 });
+    return { found: true, running: stdout.trim().length > 0 };
+  } catch (err) {
+    // pgrep sai com erro quando não acha nada: o serviço está parado
+    return { found: true, running: false };
   }
 }
 
@@ -380,7 +391,12 @@ app.get('/api/docker', async (req, res) => {
     dockerOk = false;
   }
 
-  const services = await Promise.all(SERVICOS.map(async (s) => {
+    const services = await Promise.all(SERVICOS.map(async (s) => {
+    if (s.tipo === 'processo') {
+      const st = await statusProcesso(s.busca);
+      return { key: s.key, nome: s.nome, ...st };
+    }
+    
     if (s.tipo === 'systemd') {
       const st = await statusSystemd(s.unidade);
       return { key: s.key, nome: s.nome, ...st };
